@@ -1,0 +1,6 @@
+{
+  "name": "TG AI",
+  "description": "Kişisel kullanım için bulut tabanlı, Hugging Face entegrasyonlu hibrit yapay zekâ platformu: sohbet, kodlama, görsel, ses, video ve model yönetimi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

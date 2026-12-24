@@ -1,0 +1,337 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isVerifiedPersonalOwner(userId) {
+      return isSignedIn()
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'husehus92@gmail.com';
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isStr(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isOptStr(data, key, maxLen) {
+      return !(key in data) || isStr(data[key], maxLen);
+    }
+
+    function isOptNum(data, key) {
+      return !(key in data) || (data[key] is number && data[key] >= 0);
+    }
+
+    function isOptBool(data, key) {
+      return !(key in data) || (data[key] is bool);
+    }
+
+    // --- Validation Blueprints ---
+    function isValidSettings(data, userId) {
+      return data.keys().hasAll(['ownerId', 'theme', 'autoRouting', 'allowPaidApis', 'allowPaidGpu', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'theme', 'autoRouting', 'allowPaidApis', 'allowPaidGpu',
+          'allowGeminiFallback', 'allowHfRouter', 'defaultSystemPrompt',
+          'defaultChatModel', 'defaultCodeModel', 'defaultImageModel',
+          'defaultAudioModel', 'defaultVideoModel',
+          'ollamaUrl', 'llamacppUrl', 'transformersUrl', 'comfyuiUrl',
+          'audioWorkerUrl', 'videoWorkerUrl', 'gpuWorkerUrl',
+          'storageQuotaMb', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && (data.theme == 'dark' || data.theme == 'light')
+        && data.autoRouting is bool
+        && data.allowPaidApis is bool
+        && data.allowPaidGpu is bool
+        && isOptBool(data, 'allowGeminiFallback')
+        && isOptBool(data, 'allowHfRouter')
+        && isOptStr(data, 'defaultSystemPrompt', 4000)
+        && isOptStr(data, 'defaultChatModel', 200)
+        && isOptStr(data, 'defaultCodeModel', 200)
+        && isOptStr(data, 'defaultImageModel', 200)
+        && isOptStr(data, 'defaultAudioModel', 200)
+        && isOptStr(data, 'defaultVideoModel', 200)
+        && isOptStr(data, 'ollamaUrl', 300)
+        && isOptStr(data, 'llamacppUrl', 300)
+        && isOptStr(data, 'transformersUrl', 300)
+        && isOptStr(data, 'comfyuiUrl', 300)
+        && isOptStr(data, 'audioWorkerUrl', 300)
+        && isOptStr(data, 'videoWorkerUrl', 300)
+        && isOptStr(data, 'gpuWorkerUrl', 300)
+        && isOptNum(data, 'storageQuotaMb')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChat(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'modelId', 'engineId', 'messageCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'modelId', 'engineId', 'systemPrompt',
+          'messageCount', 'lastMessagePreview', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && isStr(data.modelId, 200)
+        && isStr(data.engineId, 80)
+        && isOptStr(data, 'systemPrompt', 4000)
+        && data.messageCount is number && data.messageCount >= 0
+        && isOptStr(data, 'lastMessagePreview', 240)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data, userId, chatId) {
+      return data.keys().hasAll(['ownerId', 'chatId', 'role', 'content', 'createdAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'chatId', 'role', 'content', 'modelId', 'engineId',
+          'hardware', 'latencyMs', 'fallbackNote', 'errorMessage', 'createdAt'
+        ])
+        && data.ownerId == userId
+        && data.chatId == chatId
+        && (data.role == 'user' || data.role == 'assistant' || data.role == 'system')
+        && isStr(data.content, 50000)
+        && isOptStr(data, 'modelId', 200)
+        && isOptStr(data, 'engineId', 80)
+        && isOptStr(data, 'hardware', 40)
+        && isOptNum(data, 'latencyMs')
+        && isOptStr(data, 'fallbackNote', 400)
+        && isOptStr(data, 'errorMessage', 600)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFavorite(data, userId) {
+      return data.keys().hasAll(['ownerId', 'modelId', 'createdAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'modelId', 'author', 'task', 'downloads', 'likes',
+          'license', 'compatibility', 'recommendedEngine', 'createdAt'
+        ])
+        && data.ownerId == userId
+        && data.modelId is string && data.modelId.size() >= 1 && data.modelId.size() <= 200
+        && isOptStr(data, 'author', 120)
+        && isOptStr(data, 'task', 80)
+        && isOptNum(data, 'downloads')
+        && isOptNum(data, 'likes')
+        && isOptStr(data, 'license', 80)
+        && isOptStr(data, 'compatibility', 60)
+        && isOptStr(data, 'recommendedEngine', 80)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCodeProject(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'language', 'fileCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'language', 'description', 'fileCount', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && isStr(data.language, 40)
+        && isOptStr(data, 'description', 500)
+        && data.fileCount is number && data.fileCount >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCodeFile(data, userId, projectId) {
+      return data.keys().hasAll(['ownerId', 'projectId', 'path', 'language', 'content', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'projectId', 'path', 'language', 'content', 'updatedAt'])
+        && data.ownerId == userId
+        && data.projectId == projectId
+        && data.path is string && data.path.size() >= 1 && data.path.size() <= 200
+        && isStr(data.language, 40)
+        && isStr(data.content, 120000)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMediaJob(data, userId) {
+      return data.keys().hasAll(['ownerId', 'kind', 'operation', 'status', 'createdAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'kind', 'operation', 'prompt', 'modelId', 'engineId',
+          'status', 'resultText', 'fileId', 'fileName', 'mimeType',
+          'storageBackend', 'latencyMs', 'errorMessage', 'createdAt'
+        ])
+        && data.ownerId == userId
+        && (data.kind == 'image' || data.kind == 'audio' || data.kind == 'video')
+        && isStr(data.operation, 60)
+        && isOptStr(data, 'prompt', 4000)
+        && isOptStr(data, 'modelId', 200)
+        && isOptStr(data, 'engineId', 80)
+        && (data.status == 'completed' || data.status == 'error' || data.status == 'unavailable')
+        && isOptStr(data, 'resultText', 20000)
+        && isOptStr(data, 'fileId', 200)
+        && isOptStr(data, 'fileName', 200)
+        && isOptStr(data, 'mimeType', 100)
+        && isOptStr(data, 'storageBackend', 40)
+        && isOptNum(data, 'latencyMs')
+        && isOptStr(data, 'errorMessage', 600)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidModelHistory(data, userId) {
+      return data.keys().hasAll(['ownerId', 'modelId', 'task', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'modelId', 'engineId', 'task', 'status', 'createdAt'])
+        && data.ownerId == userId
+        && data.modelId is string && data.modelId.size() >= 1 && data.modelId.size() <= 200
+        && isOptStr(data, 'engineId', 80)
+        && isStr(data.task, 80)
+        && isOptStr(data, 'status', 40)
+        && data.createdAt is timestamp;
+    }
+
+    // Connection health check endpoint (read-only)
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    // Personal owner scoped collections
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /settings/{settingId} {
+        allow get: if isVerifiedPersonalOwner(userId) && isValidId(settingId);
+        allow list: if isVerifiedPersonalOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedPersonalOwner(userId)
+          && isValidId(settingId)
+          && isValidSettings(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedPersonalOwner(userId)
+          && isValidId(settingId)
+          && isValidSettings(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'theme', 'autoRouting', 'allowPaidApis', 'allowPaidGpu',
+            'allowGeminiFallback', 'allowHfRouter', 'defaultSystemPrompt',
+            'defaultChatModel', 'defaultCodeModel', 'defaultImageModel',
+            'defaultAudioModel', 'defaultVideoModel',
+            'ollamaUrl', 'llamacppUrl', 'transformersUrl', 'comfyuiUrl',
+            'audioWorkerUrl', 'videoWorkerUrl', 'gpuWorkerUrl',
+            'storageQuotaMb', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedPersonalOwner(userId) && isValidId(settingId);
+      }
+
+      match /chats/{chatId} {
+        allow get: if isVerifiedPersonalOwner(userId) && isValidId(chatId);
+        allow list: if isVerifiedPersonalOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedPersonalOwner(userId)
+          && isValidId(chatId)
+          && isValidChat(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedPersonalOwner(userId)
+          && isValidId(chatId)
+          && isValidChat(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'modelId', 'engineId', 'systemPrompt', 'messageCount',
+            'lastMessagePreview', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedPersonalOwner(userId) && isValidId(chatId);
+
+        match /messages/{messageId} {
+          allow get: if isVerifiedPersonalOwner(userId) && isValidId(chatId) && isValidId(messageId);
+          allow list: if isVerifiedPersonalOwner(userId) && resource.data.ownerId == request.auth.uid;
+          allow create: if isVerifiedPersonalOwner(userId)
+            && isValidId(chatId) && isValidId(messageId)
+            && isValidMessage(incoming(), userId, chatId)
+            && incoming().createdAt == request.time
+            && exists(/databases/$(database)/documents/users/$(userId)/chats/$(chatId));
+          allow delete: if isVerifiedPersonalOwner(userId) && isValidId(chatId) && isValidId(messageId);
+        }
+      }
+
+      match /favorites/{favoriteId} {
+        allow get: if isVerifiedPersonalOwner(userId) && isValidId(favoriteId);
+        allow list: if isVerifiedPersonalOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedPersonalOwner(userId)
+          && isValidId(favoriteId)
+          && isValidFavorite(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow delete: if isVerifiedPersonalOwner(userId) && isValidId(favoriteId);
+      }
+
+      match /codeProjects/{projectId} {
+        allow get: if isVerifiedPersonalOwner(userId) && isValidId(projectId);
+        allow list: if isVerifiedPersonalOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedPersonalOwner(userId)
+          && isValidId(projectId)
+          && isValidCodeProject(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedPersonalOwner(userId)
+          && isValidId(projectId)
+          && isValidCodeProject(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'language', 'description', 'fileCount', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedPersonalOwner(userId) && isValidId(projectId);
+
+        match /files/{fileId} {
+          allow get: if isVerifiedPersonalOwner(userId) && isValidId(projectId) && isValidId(fileId);
+          allow list: if isVerifiedPersonalOwner(userId) && resource.data.ownerId == request.auth.uid;
+          allow create: if isVerifiedPersonalOwner(userId)
+            && isValidId(projectId) && isValidId(fileId)
+            && isValidCodeFile(incoming(), userId, projectId)
+            && incoming().updatedAt == request.time
+            && exists(/databases/$(database)/documents/users/$(userId)/codeProjects/$(projectId));
+          allow update: if isVerifiedPersonalOwner(userId)
+            && isValidId(projectId) && isValidId(fileId)
+            && isValidCodeFile(incoming(), userId, projectId)
+            && incoming().ownerId == existing().ownerId
+            && incoming().projectId == existing().projectId
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['path', 'language', 'content', 'updatedAt']);
+          allow delete: if isVerifiedPersonalOwner(userId) && isValidId(projectId) && isValidId(fileId);
+        }
+      }
+
+      match /mediaJobs/{jobId} {
+        allow get: if isVerifiedPersonalOwner(userId) && isValidId(jobId);
+        allow list: if isVerifiedPersonalOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedPersonalOwner(userId)
+          && isValidId(jobId)
+          && isValidMediaJob(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow delete: if isVerifiedPersonalOwner(userId) && isValidId(jobId);
+      }
+
+      match /modelHistory/{historyId} {
+        allow get: if isVerifiedPersonalOwner(userId) && isValidId(historyId);
+        allow list: if isVerifiedPersonalOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedPersonalOwner(userId)
+          && isValidId(historyId)
+          && isValidModelHistory(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow delete: if isVerifiedPersonalOwner(userId) && isValidId(historyId);
+      }
+    }
+  }
+}

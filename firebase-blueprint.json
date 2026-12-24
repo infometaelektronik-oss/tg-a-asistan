@@ -1,0 +1,189 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "TG AI kişisel kullanıcı ayarları, motor uç noktaları, onay bayrakları ve varsayılan tercihler.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "theme": { "type": "string", "enum": ["dark", "light"] },
+        "autoRouting": { "type": "boolean" },
+        "allowPaidApis": { "type": "boolean" },
+        "allowPaidGpu": { "type": "boolean" },
+        "allowGeminiFallback": { "type": "boolean" },
+        "allowHfRouter": { "type": "boolean" },
+        "defaultSystemPrompt": { "type": "string", "maxLength": 4000 },
+        "defaultChatModel": { "type": "string", "maxLength": 200 },
+        "defaultCodeModel": { "type": "string", "maxLength": 200 },
+        "defaultImageModel": { "type": "string", "maxLength": 200 },
+        "defaultAudioModel": { "type": "string", "maxLength": 200 },
+        "defaultVideoModel": { "type": "string", "maxLength": 200 },
+        "ollamaUrl": { "type": "string", "maxLength": 300 },
+        "llamacppUrl": { "type": "string", "maxLength": 300 },
+        "transformersUrl": { "type": "string", "maxLength": 300 },
+        "comfyuiUrl": { "type": "string", "maxLength": 300 },
+        "audioWorkerUrl": { "type": "string", "maxLength": 300 },
+        "videoWorkerUrl": { "type": "string", "maxLength": 300 },
+        "gpuWorkerUrl": { "type": "string", "maxLength": 300 },
+        "storageQuotaMb": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "theme", "autoRouting", "allowPaidApis", "allowPaidGpu", "createdAt", "updatedAt"]
+    },
+    "ChatSession": {
+      "title": "ChatSession",
+      "description": "Kalıcı sohbet oturumu başlığı ve aktif model/motor yapılandırması.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "modelId": { "type": "string", "maxLength": 200 },
+        "engineId": { "type": "string", "maxLength": 80 },
+        "systemPrompt": { "type": "string", "maxLength": 4000 },
+        "messageCount": { "type": "number" },
+        "lastMessagePreview": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "modelId", "engineId", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Sohbet oturumu içindeki tekil kullanıcı veya asistan mesajı.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "chatId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "role": { "type": "string", "enum": ["user", "assistant", "system"] },
+        "content": { "type": "string", "maxLength": 50000 },
+        "modelId": { "type": "string", "maxLength": 200 },
+        "engineId": { "type": "string", "maxLength": 80 },
+        "hardware": { "type": "string", "maxLength": 40 },
+        "latencyMs": { "type": "number" },
+        "fallbackNote": { "type": "string", "maxLength": 400 },
+        "errorMessage": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "chatId", "role", "content", "createdAt"]
+    },
+    "FavoriteModel": {
+      "title": "FavoriteModel",
+      "description": "Favorilere eklenen Hugging Face model kaydı.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "modelId": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "author": { "type": "string", "maxLength": 120 },
+        "task": { "type": "string", "maxLength": 80 },
+        "downloads": { "type": "number" },
+        "likes": { "type": "number" },
+        "license": { "type": "string", "maxLength": 80 },
+        "compatibility": { "type": "string", "maxLength": 60 },
+        "recommendedEngine": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "modelId", "createdAt"]
+    },
+    "CodeProject": {
+      "title": "CodeProject",
+      "description": "Kodlama merkezinde oluşturulan çok dosyalı proje.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "language": { "type": "string", "maxLength": 40 },
+        "description": { "type": "string", "maxLength": 500 },
+        "fileCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "language", "fileCount", "createdAt", "updatedAt"]
+    },
+    "CodeFile": {
+      "title": "CodeFile",
+      "description": "Kodlama projesine ait tekil kaynak dosyası.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "path": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "language": { "type": "string", "maxLength": 40 },
+        "content": { "type": "string", "maxLength": 120000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "projectId", "path", "language", "content", "updatedAt"]
+    },
+    "MediaJob": {
+      "title": "MediaJob",
+      "description": "Görsel, ses veya video stüdyosunda çalıştırılan işlem kaydı.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["image", "audio", "video"] },
+        "operation": { "type": "string", "maxLength": 60 },
+        "prompt": { "type": "string", "maxLength": 4000 },
+        "modelId": { "type": "string", "maxLength": 200 },
+        "engineId": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["completed", "error", "unavailable"] },
+        "resultText": { "type": "string", "maxLength": 20000 },
+        "fileId": { "type": "string", "maxLength": 200 },
+        "fileName": { "type": "string", "maxLength": 200 },
+        "mimeType": { "type": "string", "maxLength": 100 },
+        "storageBackend": { "type": "string", "maxLength": 40 },
+        "latencyMs": { "type": "number" },
+        "errorMessage": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "kind", "operation", "status", "createdAt"]
+    },
+    "ModelHistory": {
+      "title": "ModelHistory",
+      "description": "Son kullanılan ve incelenen modellerin geçmiş kaydı.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "modelId": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "engineId": { "type": "string", "maxLength": 80 },
+        "task": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "modelId", "task", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Kişisel uygulama ayarları ve ücretli kaynak onay bayrakları."
+    },
+    "/users/{userId}/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatSession" },
+      "description": "Kullanıcıya ait sohbet oturumları."
+    },
+    "/users/{userId}/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Sohbet oturumu mesajları."
+    },
+    "/users/{userId}/favorites/{favoriteId}": {
+      "schema": { "$ref": "#/entities/FavoriteModel" },
+      "description": "Favori Hugging Face modelleri."
+    },
+    "/users/{userId}/codeProjects/{projectId}": {
+      "schema": { "$ref": "#/entities/CodeProject" },
+      "description": "Kodlama merkezi projeleri."
+    },
+    "/users/{userId}/codeProjects/{projectId}/files/{fileId}": {
+      "schema": { "$ref": "#/entities/CodeFile" },
+      "description": "Proje içindeki kaynak dosyalar."
+    },
+    "/users/{userId}/mediaJobs/{jobId}": {
+      "schema": { "$ref": "#/entities/MediaJob" },
+      "description": "Görsel, ses ve video işlem geçmişi."
+    },
+    "/users/{userId}/modelHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/ModelHistory" },
+      "description": "Model kullanım ve inceleme geçmişi."
+    }
+  }
+}
